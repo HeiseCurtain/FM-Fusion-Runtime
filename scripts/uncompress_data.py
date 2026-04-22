@@ -4,8 +4,9 @@ import zipfile
 
 if __name__=='__main__':
     ############## SET Configurations Here ##############
-    dataroot = '/data2/sample_data/ScanNet'
-    DELETE_ZIP_FILE = True
+    # dataroot = '/data2/sample_data/ScanNet'       # \\wsl.localhost\Ubuntu-20.04-InUse\home\heisecurtain\ProgramFiles\MyProgramFiles\Ros\35_fm-fusion_hkust\data\SgSlam\scans
+    dataroot = r'/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam'
+    DELETE_ZIP_FILE = False
     #####################################################
 
     sequence_zips = glob.glob(os.path.join(dataroot, 'scans', '*.zip'))

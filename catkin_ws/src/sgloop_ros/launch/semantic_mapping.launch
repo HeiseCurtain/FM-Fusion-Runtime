@@ -1,7 +1,9 @@
 <launch>
   <!-- SET CONFIGURATION HERE -->
-  <arg name="dataroot" value="/data2/ScanNet"/>
-  <arg name="sequence_name" default="scene0025_00"/>
+  <arg name="dataroot" value="/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam"/>
+  <arg name="sequence_name" default="uc0107_00a"/>
+  <!-- <arg name="dataroot" value="/data2/ScanNet"/> -->
+  <!-- <arg name="sequence_name" default="scene0025_00"/> -->
   <!-- <arg name="sequence_name" default="ab0201_03a"/> -->
 
   <!-- global settings  -->
@@ -26,7 +28,8 @@
   <node pkg="sgloop_ros" name="agentA" type="MappingNode" output="screen" clear_params="true">
     <param name="cfg_file" value="$(arg cfg_file)"/>
     <param name="output_folder" value="$(arg output_folder)"/>
-    <param name="active_sequence_dir" value="$(arg dataroot)/val/$(arg sequence_name)"/>
+    <param name="active_sequence_dir" value="$(arg dataroot)/scans/$(arg sequence_name)"/>
+    <!-- <param name="active_sequence_dir" value="$(arg dataroot)/val/$(arg sequence_name)"/> -->
     <param name="local_agent" value="agentA"/>
     <!-- <param name="association_name" value="data_association.txt"/> -->
     <param name="association_name" value=""/>

@@ -152,6 +152,7 @@ int main(int argc, char *argv[])
 
         auto rgbd = geometry::RGBDImage::CreateFromColorAndDepth(color, depth, global_config->mapping_cfg.depth_scale, global_config->mapping_cfg.depth_max, false);
         
+        // 每处理一图，调用 LoadPredictions 去找对应的 _label.json 和 _mask.png
         std::vector<fmfusion::DetectionPtr> detections;
         bool loaded = fmfusion::utility::LoadPredictions(root_dir+'/'+prediction_folder, frame_name, 
                                                         global_config->mapping_cfg, 

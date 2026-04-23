@@ -1,13 +1,14 @@
 <launch>
   <!-- SET CONFIGURATION HERE -->
   <arg name="dataroot" value="/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam"/>
-  <arg name="sequence_name" default="uc0107_00a"/>
+  <arg name="sequence_name" default="my_data"/>
   <!-- <arg name="dataroot" value="/data2/ScanNet"/> -->
   <!-- <arg name="sequence_name" default="scene0025_00"/> -->
-  <!-- <arg name="sequence_name" default="ab0201_03a"/> -->
+  <!-- <arg name="sequence_name" default="uc0107_00a"/> -->
 
   <!-- global settings  -->
-  <arg name="cfg_file" value="$(find sgloop_ros)/../../../config/scannet.yaml"/>
+  <!-- <arg name="cfg_file" value="$(find sgloop_ros)/../../../config/scannet.yaml"/> -->
+  <arg name="cfg_file" value="$(find sgloop_ros)/../../../config/realsense.yaml"/>
   <arg name="verbose_level" value="0"/>
   <arg name="output_folder" value="$(arg dataroot)/output/online_mapping"/>
 

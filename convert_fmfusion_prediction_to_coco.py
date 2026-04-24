@@ -1,0 +1,256 @@
+import os
+import glob
+import json
+import random
+from pathlib import Path
+
+import cv2
+import numpy as np
+from pycocotools import mask as mask_utils
+
+
+# =========================
+# 直接在这里改路径
+# =========================
+INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data"
+PREDICTION_FOLDER = "prediction_no_augment"
+OUTPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data/coco_dataset"
+
+# 数据划分
+VAL_RATIO = 0.2
+RANDOM_SEED = 42
+
+# 过滤参数
+MIN_MASK_PIXELS = 20
+MIN_SCORE = 0.0
+
+# 是否使用 json 中已有的 box
+USE_BBOX_FROM_JSON = True
+
+# 如果你想只保留一部分闭集类别，就在这里写；不限制就设为 None
+# 例如：
+# CLOSED_SET_CATEGORIES = ["chair", "table", "sofa", "bed", "cabinet", "door", "window", "sink", "refrigerator", "toilet"]
+CLOSED_SET_CATEGORIES = None
+
+
+def find_images(color_dir):
+    exts = ["*.png", "*.jpg", "*.jpeg", "*.PNG", "*.JPG", "*.JPEG"]
+    files = []
+    for ext in exts:
+        files.extend(glob.glob(os.path.join(color_dir, ext)))
+    return sorted(files)
+
+
+def encode_binary_mask_to_rle(binary_mask: np.ndarray):
+    rle = mask_utils.encode(np.asfortranarray(binary_mask.astype(np.uint8)))
+    rle["counts"] = rle["counts"].decode("utf-8")
+    return rle
+
+
+def load_prediction_json(json_path):
+    with open(json_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_top_label_and_score(labels_dict):
+    if not labels_dict:
+        return None, None
+    top_item = max(labels_dict.items(), key=lambda x: x[1])
+    return top_item[0], float(top_item[1])
+
+
+def main():
+    color_dir = os.path.join(INPUT_FOLDER, "color")
+    prediction_dir = os.path.join(INPUT_FOLDER, PREDICTION_FOLDER)
+    output_dir = OUTPUT_FOLDER
+
+    os.makedirs(output_dir, exist_ok=True)
+    os.makedirs(os.path.join(output_dir, "annotations"), exist_ok=True)
+
+    if not os.path.isdir(color_dir):
+        raise FileNotFoundError(f"color folder not found: {color_dir}")
+    if not os.path.isdir(prediction_dir):
+        raise FileNotFoundError(f"prediction folder not found: {prediction_dir}")
+
+    image_paths = find_images(color_dir)
+    print(f"Found {len(image_paths)} images in {color_dir}")
+
+    # 第一遍：统计有效类别与有效帧
+    category_name_set = set()
+    valid_frames = []
+
+    for img_path in image_paths:
+        frame_name = Path(img_path).stem
+        json_path = os.path.join(prediction_dir, f"{frame_name}_label.json")
+        mask_path = os.path.join(prediction_dir, f"{frame_name}_mask.png")
+
+        if not os.path.exists(json_path) or not os.path.exists(mask_path):
+            continue
+
+        try:
+            pred = load_prediction_json(json_path)
+        except Exception as e:
+            print(f"[WARN] failed to load json {json_path}: {e}")
+            continue
+
+        instance_map = cv2.imread(mask_path, cv2.IMREAD_UNCHANGED)
+        if instance_map is None:
+            print(f"[WARN] failed to read mask image: {mask_path}")
+            continue
+
+        mask_entries = pred.get("mask", [])
+        has_valid = False
+
+        for entry in mask_entries:
+            value = entry.get("value", None)
+            if value is None or value == 0:
+                continue
+
+            labels_dict = entry.get("labels", {})
+            label_name, score = get_top_label_and_score(labels_dict)
+
+            if label_name is None:
+                continue
+            if score is None or score < MIN_SCORE:
+                continue
+            if CLOSED_SET_CATEGORIES is not None and label_name not in CLOSED_SET_CATEGORIES:
+                continue
+
+            binary_mask = (instance_map == value)
+            area = int(binary_mask.sum())
+            if area < MIN_MASK_PIXELS:
+                continue
+
+            category_name_set.add(label_name)
+            has_valid = True
+
+        if has_valid:
+            valid_frames.append((img_path, json_path, mask_path))
+
+    if CLOSED_SET_CATEGORIES is not None:
+        categories_sorted = CLOSED_SET_CATEGORIES
+    else:
+        categories_sorted = sorted(category_name_set)
+
+    category_name_to_id = {name: i + 1 for i, name in enumerate(categories_sorted)}
+
+    print(f"Collected {len(categories_sorted)} categories:")
+    for k, v in category_name_to_id.items():
+        print(f"  {v}: {k}")
+
+    print(f"Valid frames with at least one instance: {len(valid_frames)}")
+
+    # 划分 train / val
+    random.seed(RANDOM_SEED)
+    random.shuffle(valid_frames)
+
+    n_total = len(valid_frames)
+    n_val = int(n_total * VAL_RATIO)
+    val_frames = valid_frames[:n_val]
+    train_frames = valid_frames[n_val:]
+
+    print(f"Train frames: {len(train_frames)}")
+    print(f"Val frames: {len(val_frames)}")
+
+    def build_coco(frames):
+        coco = {
+            "images": [],
+            "annotations": [],
+            "categories": [{"id": cid, "name": cname} for cname, cid in category_name_to_id.items()]
+        }
+
+        ann_id = 1
+        img_id = 1
+
+        for img_path, json_path, mask_path in frames:
+            frame_file_name = Path(img_path).name
+            pred = load_prediction_json(json_path)
+            instance_map = cv2.imread(mask_path, cv2.IMREAD_UNCHANGED)
+
+            if instance_map is None:
+                continue
+
+            h, w = instance_map.shape[:2]
+
+            coco["images"].append({
+                "id": img_id,
+                "file_name": frame_file_name,
+                "width": w,
+                "height": h
+            })
+
+            mask_entries = pred.get("mask", [])
+
+            for entry in mask_entries:
+                value = entry.get("value", None)
+                if value is None or value == 0:
+                    continue
+
+                labels_dict = entry.get("labels", {})
+                label_name, score = get_top_label_and_score(labels_dict)
+
+                if label_name is None:
+                    continue
+                if score is None or score < MIN_SCORE:
+                    continue
+                if label_name not in category_name_to_id:
+                    continue
+
+                binary_mask = (instance_map == value).astype(np.uint8)
+                area = int(binary_mask.sum())
+
+                if area < MIN_MASK_PIXELS:
+                    continue
+
+                if USE_BBOX_FROM_JSON and "box" in entry:
+                    x0, y0, x1, y1 = entry["box"]
+                    bbox = [float(x0), float(y0), float(x1 - x0), float(y1 - y0)]
+                else:
+                    ys, xs = np.where(binary_mask > 0)
+                    if len(xs) == 0 or len(ys) == 0:
+                        continue
+                    x_min = float(xs.min())
+                    y_min = float(ys.min())
+                    x_max = float(xs.max())
+                    y_max = float(ys.max())
+                    bbox = [x_min, y_min, x_max - x_min + 1.0, y_max - y_min + 1.0]
+
+                segmentation = encode_binary_mask_to_rle(binary_mask)
+
+                coco["annotations"].append({
+                    "id": ann_id,
+                    "image_id": img_id,
+                    "category_id": category_name_to_id[label_name],
+                    "bbox": bbox,
+                    "area": float(area),
+                    "segmentation": segmentation,
+                    "iscrowd": 0,
+                    "score": float(score),
+                    "instance_value": int(value)
+                })
+
+                ann_id += 1
+
+            img_id += 1
+
+        return coco
+
+    coco_train = build_coco(train_frames)
+    coco_val = build_coco(val_frames)
+
+    train_json_path = os.path.join(output_dir, "annotations", "instances_train.json")
+    val_json_path = os.path.join(output_dir, "annotations", "instances_val.json")
+
+    with open(train_json_path, "w", encoding="utf-8") as f:
+        json.dump(coco_train, f, ensure_ascii=False, indent=2)
+
+    with open(val_json_path, "w", encoding="utf-8") as f:
+        json.dump(coco_val, f, ensure_ascii=False, indent=2)
+
+    print("Done.")
+    print("Train annotation:", train_json_path)
+    print("Val annotation:", val_json_path)
+
+
+if __name__ == "__main__":
+    main()

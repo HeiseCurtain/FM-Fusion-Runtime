@@ -91,6 +91,7 @@ bool DetectionFile::ConvertFromJsonValue(const Json::Value &value)
     auto raw_tag_array = split_str(value["raw_tags"].asString(), ".");
     msg<<"raw tags (";
     for(auto tag:raw_tag_array){
+        if (tag.empty() || tag.find_first_not_of(" ") == std::string::npos) continue;
         raw_tags.push_back(tag.substr(tag.find_first_not_of(" ")));
         msg<<"$"<<tag.substr(tag.find_first_not_of(" "))<<"$";
     }
@@ -100,6 +101,7 @@ bool DetectionFile::ConvertFromJsonValue(const Json::Value &value)
     auto filter_tag_array = split_str(value["tags"].asString(), ".");
     msg<<"filter tags (";
     for(auto tag:filter_tag_array){
+        if (tag.empty() || tag.find_first_not_of(" ") == std::string::npos) continue;
         filter_tags.push_back(tag.substr(tag.find_first_not_of(" ")));
         msg<<"$"<<tag.substr(tag.find_first_not_of(" "))<<"$";
     }

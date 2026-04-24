@@ -10,7 +10,7 @@ RAM_PTH="$(pwd)/grounded_sam/Grounded-Segment-Anything/ram_swin_large_14m.pth"
 GROUND_DINO_PTH="$(pwd)/grounded_sam/Grounded-Segment-Anything/groundingdino_swint_ogc.pth"
 SAM_PTH="$(pwd)/grounded_sam/Grounded-Segment-Anything/sam_vit_h_4b8939.pth"
 CONFIG_FILE="$(pwd)/grounded_sam/Grounded-Segment-Anything/GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"
-DATA_FOLDER="$(pwd)/data/SgSlam/scans/my_data"
+DATA_FOLDER="$(pwd)/data/SgSlam/scans/my_data_2"
 
 CATEGORIES_FILE="$(pwd)/grounded_sam/Grounded-Segment-Anything/categories_new.json"
 

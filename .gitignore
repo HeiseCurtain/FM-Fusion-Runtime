@@ -21,6 +21,7 @@ output
 *.pyc
 *.zip
 *.npy
+*.pth
 .idea
 .vscode
 datasets

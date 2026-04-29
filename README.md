@@ -9,4 +9,4 @@
 - `synchronized_frame_executor.py`: 同步需要处理的 RGB、Depth、Pose 数据，并丢弃来不及处理的数据
 - `online_maskrcnn_onnx_node.py`: 在线实时推理的脚本，生成推理数据
 - `online_maskrcnn_onnx_no_ceiling_node.py`: 在线实时推理脚本，但去除了一些墙和地板特征，以提高实时性
-- `OnlineMappingNode.cpp`: 将推理数据生成语义地图
+- `OnlineMappingNode.cpp`: 参考离线的 MappingNode.cpp 文件，实时使用推理数据生成语义地图

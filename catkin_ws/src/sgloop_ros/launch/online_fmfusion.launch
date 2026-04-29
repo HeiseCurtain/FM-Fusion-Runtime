@@ -1,0 +1,68 @@
+<!-- roslaunch sgloop_ros online_fmfusion.launch -->
+
+<launch>
+    <!-- 全局参数配置 -->
+    <arg name="workspace_root" default="/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust" />
+    <arg name="config_file" default="$(arg workspace_root)/config/realsense.yaml" />
+    <arg name="world_frame" default="world" />
+
+    <!-- 订阅相机的Topic -->
+    <arg name="rgb_topic" default="/camera/color/image_raw" />
+    <arg name="depth_topic" default="/camera/depth/image_rect_raw" />
+
+    <!-- MaskRCNN 内部通讯 Topic 与 Odometry -->
+    <arg name="mask_topic" default="/sync/mask" />
+    <arg name="label_topic" default="/sync/label" />
+    <arg name="odom_topic" default="/sync/odom" />
+
+    <node name="odom_imu_to_camera" pkg="sgloop_ros" type="odom_imu_to_camera.py" output="screen">
+        <param name="odom_in_topic" value="/mavros/local_position/odom_in_world_frame" />
+        <param name="odom_out_topic" value="/camera/odom_in_world_frame" />
+        <param name="world_frame" value="$(arg world_frame)" />
+        <param name="camera_frame" value="camera_color_optical_frame" />
+        <param name="publish_tf" value="true" />
+    </node>
+
+    <node name="synchronized_frame_executor" pkg="sgloop_ros" type="synchronized_frame_executor.py" output="screen">
+        <param name="rgb_in_topic" value="$(arg rgb_topic)" />
+        <param name="depth_in_topic" value="$(arg depth_topic)" />
+        <param name="odom_in_topic" value="/camera/odom_in_world_frame" />
+
+        <param name="rgb_to_onnx_topic" value="/onnx/image_for_maskrcnn" />
+
+        <param name="raw_mask_topic" value="/maskrcnn/raw_mask" />
+        <param name="raw_label_topic" value="/maskrcnn/raw_label" />
+
+        <param name="rgb_out_topic" value="/sync/color/image_raw" />
+        <param name="depth_out_topic" value="/sync/depth/image_rect_raw" />
+        <param name="odom_out_topic" value="$(arg odom_topic)" />
+        <param name="mask_out_topic" value="$(arg mask_topic)" />
+        <param name="label_out_topic" value="$(arg label_topic)" />
+
+        <param name="sync_queue_size" value="10" />
+        <param name="sync_slop" value="0.05" />
+        <param name="onnx_timeout" value="2.0" />
+        <param name="label_publish_delay" value="0.005" />
+        <param name="print_debug" value="true" />
+    </node>
+
+    <!-- 2. 启动 C++ 在线建图节点 -->
+    <node name="agentA" pkg="sgloop_ros" type="OnlineMappingNode" output="screen">
+        <param name="cfg_file" value="$(arg config_file)" />
+        <param name="world_frame" value="$(arg world_frame)" />
+        <param name="rgb_topic" value="/sync/color/image_raw" />
+        <param name="depth_topic" value="/sync/depth/image_rect_raw" />
+        <param name="mask_topic" value="$(arg mask_topic)" />
+        <param name="label_topic" value="$(arg label_topic)" />
+        <param name="odom_topic" value="$(arg odom_topic)" />
+
+        <param name="print_timing" value="true" />
+
+        <param name="sub_queue_size" value="10" />
+        <param name="sync_queue_size" value="10" />
+        <!-- 可选的建图调试与输出 -->
+        <param name="local_agent" value="agentA" />
+        <param name="o3d_verbose_level" value="2" />
+        <param name="debug" value="false" />
+    </node>
+</launch>

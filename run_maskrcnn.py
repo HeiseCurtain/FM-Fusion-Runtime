@@ -17,7 +17,7 @@ from torchvision.models.detection.mask_rcnn import MaskRCNNPredictor
 # =========================
 # 直接在这里改路径
 # =========================
-INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data"
+INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 COLOR_DIR = os.path.join(INPUT_FOLDER, "color")
 OUTPUT_DIR = os.path.join(INPUT_FOLDER, "prediction_no_augment_trained")
 

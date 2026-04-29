@@ -1,7 +1,7 @@
 <launch>
   <!-- SET CONFIGURATION HERE -->
   <arg name="dataroot" value="/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam"/>
-  <arg name="sequence_name" default="my_data"/>
+  <arg name="sequence_name" default="my_data_2"/>
   <!-- <arg name="dataroot" value="/data2/ScanNet"/> -->
   <!-- <arg name="sequence_name" default="scene0025_00"/> -->
   <!-- <arg name="sequence_name" default="uc0107_00a"/> -->

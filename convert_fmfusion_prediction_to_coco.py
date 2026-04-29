@@ -12,9 +12,9 @@ from pycocotools import mask as mask_utils
 # =========================
 # 直接在这里改路径
 # =========================
-INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data"
+INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 PREDICTION_FOLDER = "prediction_no_augment"
-OUTPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data/coco_dataset"
+OUTPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2/coco_dataset"
 
 # 数据划分
 VAL_RATIO = 0.2

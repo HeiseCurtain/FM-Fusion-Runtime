@@ -17,9 +17,8 @@ from std_msgs.msg import String
 import onnxruntime as ort
 
 
-# =========================
-# 路径与 Topic 宏定义（统一在这里改）
-# =========================
+
+# 路径与 Topic 宏定义
 WORKSPACE_ROOT = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust"
 DEFAULT_MODEL_PATH = WORKSPACE_ROOT + "/data/SgSlam/scans/my_data_2/maskrcnn_output/best_model_onnx.onnx"
 DEFAULT_CLASSES_PATH = WORKSPACE_ROOT + "/data/SgSlam/scans/my_data_2/maskrcnn_output/classes.json"
@@ -85,9 +84,7 @@ class OnlineMaskRCNNONNXNode:
         for i, name in enumerate(self.class_names):
             rospy.loginfo(f"  {i}: {name}")
 
-        # =========================
         # 初始化 ONNX Runtime
-        # =========================
         self.session = self.create_onnx_session(self.model_path)
 
         self.input_name = self.session.get_inputs()[0].name
@@ -96,12 +93,11 @@ class OnlineMaskRCNNONNXNode:
         rospy.loginfo(f"ONNX input name: {self.input_name}")
         rospy.loginfo(f"ONNX output names: {self.output_names}")
 
-        # =========================
         # ROS 发布与订阅
-        # =========================
         self.mask_pub = rospy.Publisher(self.mask_topic, Image, queue_size=10)
         self.label_pub = rospy.Publisher(self.label_topic, String, queue_size=10)
 
+        # 接收到图像，然后进行推理
         self.image_sub = rospy.Subscriber(
             self.image_topic,
             Image,
@@ -122,7 +118,6 @@ class OnlineMaskRCNNONNXNode:
         """
         创建 ONNX Runtime session。
         这里先优先 CUDA，再 CPU。
-        如果你确认 TensorRT 可用，也可以把 TensorrtExecutionProvider 加回来。
         """
 
         available_providers = ort.get_available_providers()
@@ -170,16 +165,6 @@ class OnlineMaskRCNNONNXNode:
     def ros_image_to_rgb_numpy(self, msg):
         """
         不使用 cv_bridge，手动把 sensor_msgs/Image 转成 RGB numpy 图像。
-
-        支持:
-            rgb8
-            bgr8
-            mono8
-            rgba8
-            bgra8
-
-        返回:
-            rgb_image: H x W x 3, uint8, RGB 格式
         """
 
         height = msg.height

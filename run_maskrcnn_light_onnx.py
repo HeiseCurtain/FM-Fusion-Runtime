@@ -14,10 +14,7 @@ from PIL import Image
 import onnxruntime as ort
 
 
-# =========================
 # 路径设置
-# 不改你的文件夹结构和输出命名
-# =========================
 INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 COLOR_DIR = os.path.join(INPUT_FOLDER, "color")
 
@@ -34,29 +31,23 @@ CLASSES_PATH = os.path.join(MODEL_DIR, "classes.json")
 ONNX_PATH = os.path.join(MODEL_DIR, "best_model_onnx.onnx")
 
 
-# =========================
 # ONNX 输入尺寸
-# 必须和导出 ONNX 时一致
-# =========================
 ONNX_INPUT_HEIGHT = 320
 ONNX_INPUT_WIDTH = 640
 
 
-# =========================
+
 # 推理参数
 # 保持和原脚本一致
-# =========================
 CONFIDENCE_THRESHOLD = 0.3
 MASK_THRESHOLD = 0.5
 MIN_MASK_PIXELS = 100
 MAX_BOX_AREA_RATIO = 0.95
 
 
-# =========================
 # ONNX Runtime Provider
 # 在 Orin NX 上建议优先 TensorRT / CUDA
 # 如果当前环境没有 TensorRTExecutionProvider，会自动退到 CUDA/CPU
-# =========================
 PREFERRED_PROVIDERS = [
     "TensorrtExecutionProvider",
     "CUDAExecutionProvider",
@@ -125,7 +116,7 @@ def preprocess_image(img_pil: Image.Image):
     将 PIL RGB 图像转换为 ONNX 输入。
 
     注意：
-    你的 ONNX 是固定输入尺寸导出的：
+    ONNX 是固定输入尺寸导出的：
         [1, 3, ONNX_INPUT_HEIGHT, ONNX_INPUT_WIDTH]
 
     因此这里需要 resize 到导出时的尺寸。

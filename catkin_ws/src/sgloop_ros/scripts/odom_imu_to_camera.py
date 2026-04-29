@@ -27,13 +27,7 @@ class OdomImuToCameraSimple:
         self.camera_frame = rospy.get_param("~camera_frame", "camera_color_optical_frame")
         self.publish_tf = rospy.get_param("~publish_tf", True)
 
-        # ============================================================
-        # 含义：
-        #   T_body_cam0
-        #
-        # 用法：
         #   T_world_cam = T_world_body @ T_body_cam
-        # ============================================================
         self.T_body_cam = np.array([
             [-1.0481189917520783e-02,  3.7924373580585105e-02,  9.9922564345919040e-01,  1.2278029216620909e-01],
             [-9.9931690679837848e-01,  3.5017361808551417e-02, -1.1811187869558851e-02,  2.9833175368508213e-02],
@@ -92,7 +86,6 @@ class OdomImuToCameraSimple:
 
     def odom_callback(self, odom_in):
         try:
-            # 输入假设为 T_world_body
             T_world_body = self.odom_to_matrix(odom_in)
 
             # 核心转换：相机在世界系下的位姿

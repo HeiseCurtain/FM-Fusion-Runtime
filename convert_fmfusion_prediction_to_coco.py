@@ -9,9 +9,7 @@ import numpy as np
 from pycocotools import mask as mask_utils
 
 
-# =========================
-# 直接在这里改路径
-# =========================
+
 INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 PREDICTION_FOLDER = "prediction_no_augment"
 OUTPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2/coco_dataset"
@@ -27,7 +25,7 @@ MIN_SCORE = 0.0
 # 是否使用 json 中已有的 box
 USE_BBOX_FROM_JSON = True
 
-# 如果你想只保留一部分闭集类别，就在这里写；不限制就设为 None
+# 只保留指定类别时，在这里填写类别名列表；不限制则设为 None
 # 例如：
 # CLOSED_SET_CATEGORIES = ["chair", "table", "sofa", "bed", "cabinet", "door", "window", "sink", "refrigerator", "toilet"]
 CLOSED_SET_CATEGORIES = None
@@ -64,9 +62,11 @@ def main():
     prediction_dir = os.path.join(INPUT_FOLDER, PREDICTION_FOLDER)
     output_dir = OUTPUT_FOLDER
 
+    # coco 数据集输出文件夹
     os.makedirs(output_dir, exist_ok=True)
     os.makedirs(os.path.join(output_dir, "annotations"), exist_ok=True)
 
+    # 输入文件夹必须存在 color/ prediction_no_augment/ (FM-Fusion 原始前端标注的结果)
     if not os.path.isdir(color_dir):
         raise FileNotFoundError(f"color folder not found: {color_dir}")
     if not os.path.isdir(prediction_dir):
@@ -75,9 +75,9 @@ def main():
     image_paths = find_images(color_dir)
     print(f"Found {len(image_paths)} images in {color_dir}")
 
-    # 第一遍：统计有效类别与有效帧
-    category_name_set = set()
-    valid_frames = []
+    # 第一遍：统计有效类别和可用帧，后面再生成 train / val 划分
+    category_name_set = set()           # 用于收集所有出现过的类别名称，后续会分配 category_id；只保留至少有一个有效实例的帧
+    valid_frames = []                   # 防止一些图像中没有识别到任何东西，例子类似于 valid_frames = [("color/000001.png", "prediction/000001_label.json", "prediction/000001_mask.png"),    ("color/000002.png", "prediction/000002_label.json", "prediction/000002_mask.png"),]
 
     for img_path in image_paths:
         frame_name = Path(img_path).stem
@@ -87,25 +87,31 @@ def main():
         if not os.path.exists(json_path) or not os.path.exists(mask_path):
             continue
 
+        
+        # 读取 Json
         try:
             pred = load_prediction_json(json_path)
         except Exception as e:
             print(f"[WARN] failed to load json {json_path}: {e}")
             continue
 
+        # 读取 mask 图
         instance_map = cv2.imread(mask_path, cv2.IMREAD_UNCHANGED)
         if instance_map is None:
             print(f"[WARN] failed to read mask image: {mask_path}")
             continue
 
+        # 这里的 prediction json 里，mask 数组的每一项对应一个实例
         mask_entries = pred.get("mask", [])
         has_valid = False
 
+        # 读取 json 里面字段，如果没有或者只有背景，就跳过这个实例
         for entry in mask_entries:
             value = entry.get("value", None)
             if value is None or value == 0:
                 continue
 
+            # labels 是一个字典，key 为类别名，value 为置信度
             labels_dict = entry.get("labels", {})
             label_name, score = get_top_label_and_score(labels_dict)
 
@@ -124,6 +130,7 @@ def main():
             category_name_set.add(label_name)
             has_valid = True
 
+        # 如果没有检测到任何有效实例，就不把这个帧加入 valid_frames，后续也不会出现在 train/val 划分里了
         if has_valid:
             valid_frames.append((img_path, json_path, mask_path))
 
@@ -140,7 +147,7 @@ def main():
 
     print(f"Valid frames with at least one instance: {len(valid_frames)}")
 
-    # 划分 train / val
+    # 按随机种子打乱后，划分 train / val
     random.seed(RANDOM_SEED)
     random.shuffle(valid_frames)
 
@@ -152,7 +159,11 @@ def main():
     print(f"Train frames: {len(train_frames)}")
     print(f"Val frames: {len(val_frames)}")
 
+
+
+    # 构造 COCO 格式的输出，主要是 images + annotations + categories 三部分
     def build_coco(frames):
+        # 输出结构遵循 COCO：images + annotations + categories
         coco = {
             "images": [],
             "annotations": [],
@@ -186,6 +197,7 @@ def main():
                 if value is None or value == 0:
                     continue
 
+                # 每个实例取最高分类别，作为 COCO 的 category_id
                 labels_dict = entry.get("labels", {})
                 label_name, score = get_top_label_and_score(labels_dict)
 
@@ -202,6 +214,7 @@ def main():
                 if area < MIN_MASK_PIXELS:
                     continue
 
+                # bbox 优先直接沿用预测结果里的 box；没有时再由 mask 反推
                 if USE_BBOX_FROM_JSON and "box" in entry:
                     x0, y0, x1, y1 = entry["box"]
                     bbox = [float(x0), float(y0), float(x1 - x0), float(y1 - y0)]
@@ -215,6 +228,7 @@ def main():
                     y_max = float(ys.max())
                     bbox = [x_min, y_min, x_max - x_min + 1.0, y_max - y_min + 1.0]
 
+                # COCO segmentation 这里用 RLE 编码的二值 mask
                 segmentation = encode_binary_mask_to_rle(binary_mask)
 
                 coco["annotations"].append({
@@ -254,3 +268,36 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# 自定义格式
+# {
+#   "mask": [
+#     {
+#       "value": 1, # mask 图中对应实例的像素值，uint16 类型
+#       "labels": {
+#         "chair": 0.92
+#       },
+#       "box": [100, 80, 220, 240]
+#     }
+#   ]
+# }
+
+
+# COCO 格式的 annotation 结构
+# {
+#   "annotations": [
+#     {
+#       "id": 1,
+#       "image_id": 1,
+#       "category_id": 1,
+#       "bbox": [100.0, 80.0, 120.0, 160.0],
+#       "area": 8500.0,
+#       "segmentation": {
+#         "size": [480, 640],
+#         "counts": "..."       # RLE 编码的二值 mask，字符串形式
+#       },
+#       "iscrowd": 0
+#     }
+#   ]
+# }

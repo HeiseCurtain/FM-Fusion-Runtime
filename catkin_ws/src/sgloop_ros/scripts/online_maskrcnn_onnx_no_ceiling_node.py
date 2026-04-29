@@ -17,9 +17,7 @@ from std_msgs.msg import String
 import onnxruntime as ort
 
 
-# =========================
-# 路径与 Topic 宏定义（统一在这里改）
-# =========================
+# 路径与 Topic 宏定义
 WORKSPACE_ROOT = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust"
 DEFAULT_MODEL_PATH = WORKSPACE_ROOT + "/data/SgSlam/scans/my_data_2/maskrcnn_output/best_model_onnx.onnx"
 DEFAULT_CLASSES_PATH = WORKSPACE_ROOT + "/data/SgSlam/scans/my_data_2/maskrcnn_output/classes.json"
@@ -87,9 +85,7 @@ class OnlineMaskRCNNONNXNode:
 
         rospy.loginfo(f"Ignore classes: {sorted(list(self.ignore_classes))}")
 
-        # =========================
         # 初始化 ONNX Runtime
-        # =========================
         self.session = self.create_onnx_session(self.model_path)
         self.input_name = self.session.get_inputs()[0].name
         self.output_names = [o.name for o in self.session.get_outputs()]
@@ -97,9 +93,7 @@ class OnlineMaskRCNNONNXNode:
         rospy.loginfo(f"ONNX input name: {self.input_name}")
         rospy.loginfo(f"ONNX output names: {self.output_names}")
 
-        # =========================
         # ROS 发布与订阅
-        # =========================
         self.mask_pub = rospy.Publisher(self.mask_topic, Image, queue_size=10)
         self.label_pub = rospy.Publisher(self.label_topic, String, queue_size=10)
 
@@ -149,8 +143,7 @@ class OnlineMaskRCNNONNXNode:
 
     def ros_image_to_rgb_numpy(self, msg):
         """
-        不使用 cv_bridge，手动将 sensor_msgs/Image 转为 RGB numpy。
-        支持 rgb8 / bgr8 / mono8 / rgba8 / bgra8。
+        不使用 cv_bridge，将 sensor_msgs/Image 转为 RGB numpy。
         """
 
         height = msg.height

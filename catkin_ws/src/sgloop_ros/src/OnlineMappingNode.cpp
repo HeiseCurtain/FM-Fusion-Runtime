@@ -57,7 +57,7 @@ public:
         depth_sub_.reset(new message_filters::Subscriber<sensor_msgs::Image>(nh, depth_topic, sub_queue_size));
         mask_sub_.reset(new message_filters::Subscriber<sensor_msgs::Image>(nh, mask_topic, sub_queue_size));
         odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(nh, odom_topic, sub_queue_size));
-        label_sub_raw_ = nh.subscribe(label_topic, sub_queue_size, &OnlineMappingSys::labelCallback, this);
+        label_sub_raw_ = nh.subscribe(label_topic, sub_queue_size, &OnlineMappingSys::labelCallback, this);         // 没有 header.stampamp 的 label topic 单独订阅
 
         sync_.reset(new Synchronizer(SyncPolicy(sync_queue_size), *rgb_sub_, *depth_sub_, *mask_sub_, *odom_sub_));
         sync_->registerCallback(boost::bind(&OnlineMappingSys::syncCallback, this, _1, _2, _3, _4));
@@ -98,7 +98,7 @@ public:
             ROS_WARN_THROTTLE(2.0, "Odom frame_id [%s] != world_frame [%s]", odom_msg->header.frame_id.c_str(), world_frame.c_str());
         }
 
-        // 1. Get Pose from Odometry
+        // 1. 从里程计里读取当前位姿
         auto t_pose_start = std::chrono::steady_clock::now();
 
         Eigen::Matrix4d pose = Eigen::Matrix4d::Identity();
@@ -116,7 +116,7 @@ public:
 
         auto t_pose_end = std::chrono::steady_clock::now();
 
-        // 2. Process Images
+        // 2. 读取并转换 RGB、深度和 mask 图像
         auto t_image_start = std::chrono::steady_clock::now();
 
         cv::Mat color_cv;
@@ -150,7 +150,7 @@ public:
 
         auto t_image_end = std::chrono::steady_clock::now();
 
-        // 3. Process Predictions
+        // 3. 解析当前帧的实例检测结果
         auto t_label_start = std::chrono::steady_clock::now();
 
         std::vector<fmfusion::DetectionPtr> detections;
@@ -169,12 +169,15 @@ public:
             int img_height = rgb_msg->height;
             int MAX_BOX_AREA = global_config->mapping_cfg.max_box_area_ratio * (img_width * img_height);
 
+            // 从 JSON 中提取检测结果，并根据 mask 面积和 bounding box 面积过滤掉不符合要求的检测结果
             auto detection_fs = std::make_shared<fmfusion::DetectionFile>(
                 global_config->mapping_cfg.min_det_masks,
                 MAX_BOX_AREA
             );
             detection_fs->ConvertFromJsonValue(root);
 
+
+            // 统计原始检测数量，并过滤掉不符合要求的检测结果
             int K = detection_fs->detections.size();
             raw_detection_num = K;
 
@@ -192,6 +195,7 @@ public:
                 }
             }
 
+            // 删除不符合要求的内容
             removed_detection_num = (int)to_remove_detections.size();
 
             for(int i = (int)to_remove_detections.size() - 1; i >= 0; --i) {
@@ -205,14 +209,14 @@ public:
 
         auto t_label_end = std::chrono::steady_clock::now();
 
-        // 4. Integrate Map
+        // 4. 将当前帧融合进语义地图
         auto t_integrate_start = std::chrono::steady_clock::now();
 
         semantic_mapping->integrate(seq_id, rgbd, pose, detections);
 
         auto t_integrate_end = std::chrono::steady_clock::now();
 
-        // 5. Visualize
+        // 5. 发布轨迹、点云和实例可视化结果
         auto t_visualize_start = std::chrono::steady_clock::now();
 
         Visualization::render_camera_pose(pose, viz.camera_pose, world_frame, seq_id);
@@ -228,7 +232,8 @@ public:
         // Visualization::render_semantic_map(global_pcd, centroids, annotations, viz, world_frame);
         if(seq_id % 5 == 0) 
         {
-            auto global_pcd = semantic_mapping->export_global_pcd(true, 0.12);
+            // 每隔几帧刷新一次全局语义地图，降低可视化开销。
+            auto global_pcd = semantic_mapping->export_global_pcd(true, 0.12);          // 边长小于 12cm 的体素会被过滤掉，减少点云数量
             auto centroids = semantic_mapping->export_instance_centroids(0, debug);
             auto annotations = semantic_mapping->export_instance_annotations(0);
             Visualization::render_semantic_map(global_pcd, centroids, annotations, viz, world_frame);

@@ -33,9 +33,7 @@ except ImportError:
     HAS_NEW_WEIGHTS_API = False
 
 
-# =========================
 # 路径设置
-# =========================
 INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 COLOR_DIR = os.path.join(INPUT_FOLDER, "color")
 
@@ -48,10 +46,8 @@ MODEL_PATH = os.path.join(MODEL_DIR, "best_model.pth")
 CLASSES_PATH = os.path.join(MODEL_DIR, "classes.json")
 
 
-# =========================
 # 模型结构参数
 # 必须和训练脚本保持一致
-# =========================
 BACKBONE_TYPE = "mobilenet_v3_large_320_fpn"
 
 MIN_SIZE = 320
@@ -59,9 +55,7 @@ MAX_SIZE = 640
 BOX_DETECTIONS_PER_IMG = 100
 
 
-# =========================
 # 推理参数
-# =========================
 CONFIDENCE_THRESHOLD = 0.3
 MASK_THRESHOLD = 0.5
 MIN_MASK_PIXELS = 100
@@ -126,9 +120,7 @@ def build_mobilenetv3_fpn_backbone_and_anchor(
 
     detector = None
 
-    # =========================
     # 新版 torchvision 写法
-    # =========================
     if HAS_NEW_WEIGHTS_API:
         try:
             detector = model_fn(
@@ -140,9 +132,7 @@ def build_mobilenetv3_fpn_backbone_and_anchor(
             print("New weights API failed, fallback to old API.")
             print(f"TypeError: {e}")
 
-    # =========================
     # 旧版 torchvision 写法
-    # =========================
     if detector is None:
         try:
             detector = model_fn(

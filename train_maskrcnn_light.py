@@ -33,9 +33,7 @@ except ImportError:
     HAS_NEW_WEIGHTS_API = False
 
 
-# =========================
-# 路径与训练参数，直接在这里改
-# =========================
+
 ROOT_DIR = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 IMAGE_DIR = os.path.join(ROOT_DIR, "color")
 TRAIN_JSON = os.path.join(ROOT_DIR, "coco_dataset/annotations/instances_train.json")
@@ -62,9 +60,7 @@ PRINT_FREQ = 20
 SAVE_EVERY_EPOCH = True
 
 
-# =========================
 # 模型轻量化参数
-# =========================
 # 可选：
 # 1. "mobilenet_v3_large_320_fpn"：更轻、更快，推荐先用
 # 2. "mobilenet_v3_large_fpn"：稍慢，可能精度更好
@@ -84,9 +80,7 @@ MAX_SIZE = 640
 BOX_DETECTIONS_PER_IMG = 100
 
 
-# =========================
 # 设备
-# =========================
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 

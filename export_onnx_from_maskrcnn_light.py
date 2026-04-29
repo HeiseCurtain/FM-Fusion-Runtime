@@ -15,9 +15,9 @@ from torchvision.models.detection import (
 )
 
 
-# =========================
+# pth -> onnx 的脚本，适用于之前训练的轻量级 Mask R-CNN MobileNetV3-FPN 模型
+
 # 兼容新版 torchvision 的 weights API
-# =========================
 try:
     from torchvision.models.detection import (
         FasterRCNN_MobileNet_V3_Large_320_FPN_Weights,
@@ -30,9 +30,7 @@ except ImportError:
     HAS_NEW_WEIGHTS_API = False
 
 
-# =========================
 # 路径设置
-# =========================
 INPUT_FOLDER = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 
 MODEL_DIR = os.path.join(INPUT_FOLDER, "maskrcnn_output")
@@ -42,10 +40,8 @@ CLASSES_PATH = os.path.join(MODEL_DIR, "classes.json")
 ONNX_PATH = os.path.join(MODEL_DIR, "best_model_onnx.onnx")
 
 
-# =========================
 # 模型结构参数
 # 必须和训练/推理保持一致
-# =========================
 BACKBONE_TYPE = "mobilenet_v3_large_320_fpn"
 
 MIN_SIZE = 320
@@ -53,34 +49,16 @@ MAX_SIZE = 640
 BOX_DETECTIONS_PER_IMG = 100
 
 
-# =========================
+
 # ONNX 固定输入尺寸
-# Orin NX / TensorRT 建议先固定尺寸
-# =========================
 EXPORT_HEIGHT = 320
 EXPORT_WIDTH = 640
 
-# 导出阶段可以用 cuda，也可以用 cpu。
-# 你要在 Orin NX 上 GPU 推理，不代表导出时必须 cuda。
-# 但如果你本机 cuda 可用，也可以直接导出。
+# 导出阶段可以用 cuda，也可以用 cpu
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 class MaskRCNNONNXWrapper(nn.Module):
-    """
-    torchvision MaskRCNN 原始输入是 List[Tensor[C,H,W]]，
-    ONNX 更适合 Tensor 输入。
-
-    这里把输入改成：
-        images: Tensor[1, 3, H, W]
-
-    内部转换成：
-        self.model([images[0]])
-
-    输出改成 tuple：
-        boxes, labels, scores, masks
-    """
-
     def __init__(self, model):
         super().__init__()
         self.model = model
@@ -103,12 +81,6 @@ class MaskRCNNONNXWrapper(nn.Module):
 def build_mobilenetv3_fpn_backbone_and_anchor(
     backbone_type: str = "mobilenet_v3_large_320_fpn",
 ):
-    """
-    构建 MobileNetV3-FPN backbone，并同时返回匹配的 anchor_generator。
-
-    这个逻辑必须和你的 run_maskrcnn_light.py 保持一致。
-    """
-
     print("Building MobileNetV3-FPN backbone and anchor generator...")
     print(f"torch version: {torch.__version__}")
     print(f"torchvision version: {torchvision.__version__}")
@@ -371,6 +343,7 @@ def main():
     print(f"EXPORT_HEIGHT: {EXPORT_HEIGHT}")
     print(f"EXPORT_WIDTH: {EXPORT_WIDTH}")
 
+    # 根据 classes.json 中读取到的类别数量、backbone 类型和图像缩放参数，重新构建与训练阶段一致的 Mask R-CNN + MobileNetV3-FPN 模型结构。
     model = build_maskrcnn_mobilenetv3_model(
         num_classes=num_classes,
         backbone_type=backbone_type,
@@ -378,6 +351,7 @@ def main():
         max_size=max_size,
     )
 
+    # 从 best_model.pth 中加载训练好的模型权重，并将权重填充到上面刚刚构建好的 Mask R-CNN 模型中
     model = load_checkpoint(
         model=model,
         model_path=MODEL_PATH,
@@ -387,6 +361,7 @@ def main():
     model.to(DEVICE)
     model.eval()
 
+    # 将 PyTorch 模型导出为 ONNX 模型
     export_to_onnx(
         model=model,
         onnx_path=ONNX_PATH,

@@ -87,9 +87,7 @@ class SynchronizedFrameExecutor:
         self.drop_count = 0
         self.timeout_count = 0
 
-        # =========================
         # Publishers
-        # =========================
         self.rgb_to_onnx_pub = rospy.Publisher(self.rgb_to_onnx_topic, Image, queue_size=1)
 
         self.rgb_out_pub = rospy.Publisher(self.rgb_out_topic, Image, queue_size=1)
@@ -98,9 +96,7 @@ class SynchronizedFrameExecutor:
         self.mask_out_pub = rospy.Publisher(self.mask_out_topic, Image, queue_size=1)
         self.label_out_pub = rospy.Publisher(self.label_out_topic, String, queue_size=1)
 
-        # =========================
         # Subscribers: 原始 RGB / Depth / Odom 同步
-        # =========================
         self.rgb_sub = message_filters.Subscriber(self.rgb_in_topic, Image)
         self.depth_sub = message_filters.Subscriber(self.depth_in_topic, Image)
         self.odom_sub = message_filters.Subscriber(self.odom_in_topic, Odometry)
@@ -113,9 +109,7 @@ class SynchronizedFrameExecutor:
         )
         self.sync.registerCallback(self.synced_input_callback)
 
-        # =========================
         # Subscribers: ONNX 输出
-        # =========================
         self.raw_mask_sub = rospy.Subscriber(self.raw_mask_topic, Image, self.raw_mask_callback, queue_size=1)
         self.raw_label_sub = rospy.Subscriber(self.raw_label_topic, String, self.raw_label_callback, queue_size=1)
 
@@ -136,13 +130,9 @@ class SynchronizedFrameExecutor:
         rospy.loginfo("sync_slop:      %.3f", self.sync_slop)
         rospy.loginfo("onnx_timeout:   %.3f", self.onnx_timeout)
 
-    def synced_input_callback(self, rgb_msg, depth_msg, odom_msg):
-        """
-        收到同步 RGB / Depth / Odom。
-        如果当前空闲，则接收这一帧并发送 RGB 给 ONNX。
-        如果当前忙，则丢弃新输入。
-        """
 
+    # 接收到同步数据，然后如果空，就发 RGB 给 ONNX，否则丢弃新输入
+    def synced_input_callback(self, rgb_msg, depth_msg, odom_msg):
         with self.lock:
             if self.busy:
                 self.drop_count += 1
@@ -182,10 +172,11 @@ class SynchronizedFrameExecutor:
             self.pending_label = label_msg
             self.try_publish_synced_frame_locked()
 
+
+    # 当收到一组 mask 和 label 后，发布同步帧，给 FM-Fusion 后端处理
     def try_publish_synced_frame_locked(self):
         """
         mask 和 label 都返回后，统一发布同步帧。
-        注意：调用该函数前必须已经持有 self.lock。
         """
 
         if self.pending_mask is None or self.pending_label is None:
@@ -238,7 +229,6 @@ class SynchronizedFrameExecutor:
     def clear_pending_locked(self):
         """
         清空当前处理帧。
-        注意：调用该函数前必须已经持有 self.lock。
         """
 
         self.busy = False

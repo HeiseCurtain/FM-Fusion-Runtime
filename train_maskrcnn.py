@@ -18,9 +18,7 @@ from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from torchvision.models.detection.mask_rcnn import MaskRCNNPredictor
 
 
-# =========================
 # 路径与训练参数，直接在这里改
-# =========================
 ROOT_DIR = "/home/heisecurtain/ProgramFiles/MyProgramFiles/Ros/35_fm-fusion_hkust/data/SgSlam/scans/my_data_2"
 IMAGE_DIR = os.path.join(ROOT_DIR, "color")
 TRAIN_JSON = os.path.join(ROOT_DIR, "coco_dataset/annotations/instances_train.json")
